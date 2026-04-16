@@ -60,6 +60,23 @@ Start-Sleep -Milliseconds 200
   exec(`powershell -command "${script.replace(/\n/g, ';')}"`);
 }
 
+// ── 工具函式：聚焦 VS Code 窗口
+function activateVSCode() {
+  const ps = `
+Add-Type -AssemblyName Microsoft.VisualBasic
+$proc = Get-Process | Where-Object { $_.MainWindowTitle -match 'Visual Studio Code' } | Select-Object -First 1
+if ($proc) {
+  [Microsoft.VisualBasic.Interaction]::AppActivate($proc.Id)
+  Start-Sleep -Milliseconds 300
+}
+`;
+  try {
+    execSync(`powershell -command "${ps.replace(/\n/g, ';')}"`);
+  } catch (e) {
+    // 聚焦失敗不中斷流程
+  }
+}
+
 // ── PIN 驗證 middleware
 function requirePin(req, res, next) {
   if (!CONFIG.USE_PIN) return next();
@@ -87,6 +104,7 @@ app.post('/api/send', requirePin, (req, res) => {
   }
 
   try {
+    activateVSCode();
     writeClipboard(text.trim());
     pasteToForeground(autoEnter);
     console.log(`[送出] ${text.trim().slice(0, 80)}`);

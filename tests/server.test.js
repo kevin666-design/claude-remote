@@ -30,3 +30,14 @@ describe('POST /api/send PIN 驗證', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('環境變數', () => {
+  test('PIN 從環境變數讀取', async () => {
+    const res = await request(app)
+      .post('/api/send')
+      .set('x-pin', 'testpin')
+      .send({ text: 'test' });
+    // 會呼叫 PowerShell，在測試環境可能失敗，只確認不是 401
+    expect(res.status).not.toBe(401);
+  });
+});
