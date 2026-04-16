@@ -257,6 +257,16 @@ app.post('/api/shortcuts', requirePin, (req, res) => {
   res.json({ ok: true });
 });
 
+// 輸出轉發端點
+app.post('/api/output', requirePin, (req, res) => {
+  const { text } = req.body;
+  if (!text) {
+    return res.status(400).json({ ok: false, error: 'text 不能為空' });
+  }
+  sseBroadcast('output', { text, timestamp: new Date().toISOString() });
+  res.json({ ok: true });
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 啟動
 // ─────────────────────────────────────────────────────────────────────────────
