@@ -41,3 +41,27 @@ describe('環境變數', () => {
     expect(res.status).not.toBe(401);
   });
 });
+
+describe('GET /api/events SSE', () => {
+  test('回傳正確的 SSE headers', (done) => {
+    const req = request(app)
+      .get('/api/events')
+      .set('x-pin', 'testpin')
+      .buffer(false)
+      .parse((res, callback) => {
+        res.on('data', (chunk) => {
+          const text = chunk.toString();
+          if (text.includes('connected')) {
+            callback(null, text);
+          }
+        });
+        res.on('end', () => callback(null, ''));
+        setTimeout(() => res.destroy(), 500);
+      });
+
+    req.then((res) => {
+      expect(res.headers['content-type']).toMatch(/text\/event-stream/);
+      done();
+    }).catch(done);
+  });
+});

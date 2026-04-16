@@ -87,6 +87,16 @@ function requirePin(req, res, next) {
   next();
 }
 
+// ── SSE 連線管理
+const sseClients = new Set();
+
+function sseBroadcast(event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const client of sseClients) {
+    try { client.write(payload); } catch {}
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // API 路由
 // ─────────────────────────────────────────────────────────────────────────────
@@ -94,6 +104,19 @@ function requirePin(req, res, next) {
 // 健康檢查
 app.get('/api/ping', (req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
+});
+
+// SSE 連線端點
+app.get('/api/events', requirePin, (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  res.write(`event: connected\ndata: ${JSON.stringify({ time: new Date().toISOString() })}\n\n`);
+
+  sseClients.add(res);
+  req.on('close', () => sseClients.delete(res));
 });
 
 // 送出一般指令
