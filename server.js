@@ -23,7 +23,11 @@ const PORT = process.env.PORT || 3799;
 const CONFIG = {
   // 是否啟用 PIN 碼保護（強烈建議開啟）
   USE_PIN: true,
-  PIN: process.env.PIN || '1234',  // ← 從環境變數讀取，默認為 1234
+
+  // PIN 使用 getter，每次都動態讀取環境變數
+  get PIN() {
+    return process.env.PIN || '1234';
+  },
 
   // 自動貼上延遲（毫秒）
   PASTE_DELAY: 300,
@@ -117,6 +121,69 @@ app.get('/api/events', requirePin, (req, res) => {
 
   sseClients.add(res);
   req.on('close', () => sseClients.delete(res));
+});
+
+// ── Hook 阻塞等待機制
+const pendingHooks = new Map(); // id → { resolve, reject }
+
+// 用於測試：清除所有掛起的 hooks
+function clearPendingHooks() {
+  pendingHooks.clear();
+}
+
+app.post('/api/hook/notify', requirePin, (req, res) => {
+  const { id, tool, content } = req.body;
+  if (!id || !tool) {
+    return res.status(400).json({ ok: false, error: '缺少 id 或 tool' });
+  }
+
+  // 推播到手機
+  sseBroadcast('auth_request', { id, tool, content: content || '' });
+  console.log(`[授權請求] ${tool} — ${(content || '').slice(0, 60)}`);
+
+  // 阻塊等待 respond
+  const waitPromise = new Promise((resolve, reject) => {
+    // 設定 30 秒超時
+    const timeout = setTimeout(() => {
+      pendingHooks.delete(id);
+      reject(new Error('授權請求超時'));
+    }, 30000);
+
+    pendingHooks.set(id, {
+      resolve: (answer) => {
+        clearTimeout(timeout);
+        resolve(answer);
+      },
+      reject: (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      }
+    });
+  });
+
+  waitPromise.then(answer => {
+    res.json({ ok: true, answer });
+  }).catch(err => {
+    res.status(500).json({ ok: false, error: err.message });
+  });
+});
+
+app.post('/api/hook/respond', requirePin, (req, res) => {
+  const { id, answer } = req.body;
+  if (!['yes', 'no'].includes(answer?.toLowerCase())) {
+    return res.status(400).json({ ok: false, error: '只接受 yes 或 no' });
+  }
+  const pending = pendingHooks.get(id);
+  if (!pending) {
+    return res.status(404).json({ ok: false, error: '找不到對應的授權請求' });
+  }
+  pendingHooks.delete(id);
+  pending.resolve(answer.toLowerCase());
+
+  // 推播解除通知
+  sseBroadcast('auth_resolved', { id, answer: answer.toLowerCase() });
+
+  res.json({ ok: true });
 });
 
 // 送出一般指令
@@ -220,5 +287,8 @@ if (require.main === module) {
     console.log('3. 在手機上輸入指令後按送出\n');
   });
 }
+
+// 用於測試：附加清除函數到 app
+app.clearPendingHooks = clearPendingHooks;
 
 module.exports = app;
