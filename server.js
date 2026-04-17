@@ -84,7 +84,7 @@ if ($proc) {
 // ── PIN 驗證 middleware
 function requirePin(req, res, next) {
   if (!CONFIG.USE_PIN) return next();
-  const pin = req.headers['x-pin'] || req.body?.pin;
+  const pin = req.headers['x-pin'] || req.body?.pin || req.query?.pin;
   if (pin !== CONFIG.PIN) {
     return res.status(401).json({ ok: false, error: '驗證失敗，PIN 碼錯誤' });
   }

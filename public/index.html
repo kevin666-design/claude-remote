@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Claude Code 遠端</title>
+<style>
+  /* ── CSS 變數區 ─────────────────────────────────────── */
+  :root {
+    --bg: #0f0f0f;
+    --bg2: #1a1a1a;
+    --bg3: #242424;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0f0;
+    --text2: #888;
+    --accent: #7c6af7;
+    --accent-dim: rgba(124,106,247,0.15);
+    --green: #3ecf8e;
+    --green-dim: rgba(62,207,142,0.15);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.15);
+    --amber: #fbbf24;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  /* ── 基礎排版區 ─────────────────────────────────────── */
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, 'SF Pro Text', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ── 文字區 ──────────────────────────────────────────── */
+  h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+  .label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); }
+
+  /* ── 元件區 ──────────────────────────────────────────── */
+  #pin-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 24px;
+    padding: 32px 24px;
+  }
+
+  #pin-screen .logo {
+    width: 56px; height: 56px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+  }
+
+  #pin-screen h2 { font-size: 20px; font-weight: 600; text-align: center; }
+  #pin-screen p { font-size: 14px; color: var(--text2); text-align: center; }
+
+  #pin-input {
+    width: 100%;
+    max-width: 280px;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 24px;
+    text-align: center;
+    letter-spacing: 8px;
+    padding: 14px;
+    outline: none;
+  }
+
+  #pin-input:focus { border-color: var(--accent); }
+
+  .btn-primary {
+    width: 100%;
+    max-width: 280px;
+    padding: 14px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-primary:active { opacity: 0.8; }
+
+  /* ── 主介面 ──────────────────────────────────────────── */
+  #app { display: none; flex-direction: column; flex: 1; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text2);
+    display: inline-block;
+    margin-right: 6px;
+    transition: background 0.3s;
+  }
+  .status-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.offline { background: var(--red); }
+
+  .status-text { font-size: 13px; color: var(--text2); }
+
+  /* 確認區（平時隱藏）*/
+  #confirm-banner {
+    display: none;
+    background: rgba(251,191,36,0.1);
+    border-bottom: 1px solid rgba(251,191,36,0.2);
+    padding: 12px 20px;
+    gap: 10px;
+    align-items: center;
+  }
+  #confirm-banner.visible { display: flex; }
+  #confirm-banner .confirm-label { font-size: 13px; color: var(--amber); flex: 1; }
+  .btn-yes {
+    padding: 8px 20px;
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid rgba(62,207,142,0.3);
+    border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-no {
+    padding: 8px 20px;
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-yes:active { opacity: 0.7; }
+  .btn-no:active { opacity: 0.7; }
+
+  .main-content { display: flex; flex-direction: column; flex: 1; padding: 16px 20px; gap: 16px; overflow-y: auto; }
+
+  /* 捷徑區 */
+  .shortcuts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .shortcut-btn {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.1s, border-color 0.1s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .shortcut-btn:active { background: var(--bg3); border-color: var(--border2); }
+
+  /* 輸入區 */
+  .input-area {
+    margin-top: auto;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  #cmd-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 15px;
+    padding: 14px 16px 10px;
+    resize: none;
+    outline: none;
+    font-family: inherit;
+    min-height: 80px;
+    max-height: 180px;
+  }
+  #cmd-input::placeholder { color: var(--text2); }
+
+  .input-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .auto-enter-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .auto-enter-toggle span { font-size: 12px; color: var(--text2); }
+
+  .toggle-track {
+    width: 32px; height: 18px;
+    background: var(--bg3);
+    border-radius: 9px;
+    position: relative;
+    transition: background 0.2s;
+    border: 1px solid var(--border2);
+  }
+  .toggle-track.on { background: var(--accent); border-color: var(--accent); }
+  .toggle-thumb {
+    position: absolute;
+    width: 14px; height: 14px;
+    background: white;
+    border-radius: 50%;
+    top: 1px; left: 2px;
+    transition: transform 0.2s;
+  }
+  .toggle-track.on .toggle-thumb { transform: translateX(14px); }
+
+  .btn-send {
+    padding: 9px 20px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-send:active { opacity: 0.8; }
+  .btn-send:disabled { opacity: 0.4; cursor: default; }
+
+  /* 歷史紀錄 */
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: border-color 0.1s;
+  }
+  .history-item:active { border-color: var(--border2); }
+  .history-item .hi-text { font-size: 13px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-item .hi-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .hi-badge.ok { background: var(--green-dim); color: var(--green); }
+  .hi-badge.err { background: var(--red-dim); color: var(--red); }
+
+  /* toast */
+  #toast {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 10px 20px;
+    font-size: 13px;
+    color: var(--text);
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 100;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── 授權面板（從底部滑出）*/
+  #auth-panel {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--bg2);
+    border-top: 1px solid rgba(251,191,36,0.4);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px);
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    z-index: 200;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  #auth-panel.visible { transform: translateY(0); }
+  .auth-tool-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    background: rgba(251,191,36,0.15);
+    color: var(--amber);
+    border: 1px solid rgba(251,191,36,0.3);
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .auth-content {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    font-size: 12px;
+    color: var(--text2);
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-bottom: 16px;
+  }
+  .auth-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--amber);
+  }
+  .auth-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .btn-auth-yes {
+    padding: 14px;
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid rgba(62,207,142,0.4);
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-auth-no {
+    padding: 14px;
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,0.4);
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-auth-yes:active { opacity: 0.7; }
+  .btn-auth-no:active { opacity: 0.7; }
+
+  /* ── 輸出串流區 */
+  #output-section { display: none; }
+  .output-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 11px;
+    color: #aaa;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 200px;
+    overflow-y: auto;
+    line-height: 1.5;
+  }
+
+  /* ── 自訂伺服器 URL */
+  #server-url-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  #server-url-input {
+    flex: 1;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+  }
+
+  /* ── 響應式區 ─────────────────────────────────────────── */
+  @media (min-width: 480px) {
+    .shortcuts-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- PIN 畫面 -->
+<div id="pin-screen">
+  <div class="logo">⌨️</div>
+  <div>
+    <h2>Claude Code 遠端</h2>
+    <p style="margin-top: 6px;">輸入 PIN 碼以連線</p>
+  </div>
+  <div id="server-url-row">
+    <input id="server-url-input" type="url" placeholder="伺服器 URL（預設：目前頁面）" autocomplete="off">
+  </div>
+  <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+  <button class="btn-primary" onclick="doLogin()">連線</button>
+</div>
+
+<!-- 主 App -->
+<div id="app">
+  <!-- 頂欄 -->
+  <div class="topbar">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span class="status-dot" id="dot"></span>
+      <span class="status-text" id="status-text">連線中…</span>
+    </div>
+    <h1>Claude Code 遠端</h1>
+    <button onclick="doLogout()" style="background:none;border:none;color:var(--text2);font-size:13px;cursor:pointer;">登出</button>
+  </div>
+
+  <!-- 需要確認時顯示的橫幅 -->
+  <div id="confirm-banner">
+    <span class="confirm-label">⚠️ 需要你的確認</span>
+    <button class="btn-yes" onclick="sendConfirm('yes')">Yes</button>
+    <button class="btn-no" onclick="sendConfirm('no')">No</button>
+  </div>
+
+  <div class="main-content">
+
+    <!-- 捷徑按鈕 -->
+    <div>
+      <p class="label" style="margin-bottom: 8px;">快速捷徑</p>
+      <div class="shortcuts-grid" id="shortcuts-grid">
+        <!-- 動態插入 -->
+      </div>
+    </div>
+
+    <!-- 歷史紀錄 -->
+    <div id="history-section" style="display:none;">
+      <p class="label" style="margin-bottom: 8px;">最近送出</p>
+      <div class="history-list" id="history-list"></div>
+    </div>
+
+    <!-- 輸出串流 -->
+    <div id="output-section">
+      <p class="label" style="margin-bottom: 8px;">Claude Code 輸出</p>
+      <div class="output-box" id="output-box"></div>
+    </div>
+
+    <!-- 輸入框 -->
+    <div class="input-area">
+      <textarea id="cmd-input" placeholder="輸入指令…" rows="3"></textarea>
+      <div class="input-toolbar">
+        <label class="auto-enter-toggle" onclick="toggleAutoEnter()">
+          <div class="toggle-track on" id="toggle-track">
+            <div class="toggle-thumb"></div>
+          </div>
+          <span>自動 Enter</span>
+        </label>
+        <button class="btn-send" id="send-btn" onclick="sendCommand()">送出</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 授權確認面板 -->
+<div id="auth-panel">
+  <div class="auth-tool-badge" id="auth-tool-name">Bash</div>
+  <div class="auth-title">⚠️ 允許執行此操作？</div>
+  <div class="auth-content" id="auth-content"></div>
+  <div class="auth-actions">
+    <button class="btn-auth-yes" onclick="respondAuth('yes')">✓ 允許</button>
+    <button class="btn-auth-no" onclick="respondAuth('no')">✗ 拒絕</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ── JS 設定區 ──────────────────────────────────────────── -->
+<script>
+// ── 狀態 ──
+const STATE = {
+  pin: '',
+  autoEnter: true,
+  history: [],
+  online: false,
+  serverUrl: '',
+  sseSource: null,
+  pendingAuthId: null,
+};
+
+// 伺服器 URL（同源，不需要填）
+const BASE = '';
+
+// ── 工具函式 ──
+function toast(msg, duration = 2000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), duration);
+}
+
+function setStatus(online) {
+  STATE.online = online;
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('status-text');
+  dot.className = 'status-dot ' + (online ? 'online' : 'offline');
+  txt.textContent = online ? '已連線' : '離線';
+}
+
+// ── 自訂伺服器 URL
+function getBase() {
+  return STATE.serverUrl || '';
+}
+
+// ── SSE 連線
+function connectSSE() {
+  if (STATE.sseSource) STATE.sseSource.close();
+  const src = new EventSource(`${getBase()}/api/events?pin=${encodeURIComponent(STATE.pin)}`);
+
+  src.addEventListener('auth_request', (e) => {
+    const data = JSON.parse(e.data);
+    showAuthPanel(data);
+  });
+
+  src.addEventListener('auth_resolved', (e) => {
+    const data = JSON.parse(e.data);
+    if (STATE.pendingAuthId === data.id) hideAuthPanel();
+  });
+
+  src.addEventListener('output', (e) => {
+    const data = JSON.parse(e.data);
+    appendOutput(data.text);
+  });
+
+  src.addEventListener('connected', () => setStatus(true));
+  src.onerror = () => setStatus(false);
+
+  STATE.sseSource = src;
+}
+
+// ── 授權面板
+function showAuthPanel(data) {
+  STATE.pendingAuthId = data.id;
+  document.getElementById('auth-tool-name').textContent = data.tool;
+  document.getElementById('auth-content').textContent = data.content || '（無內容）';
+  document.getElementById('auth-panel').classList.add('visible');
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+}
+
+function hideAuthPanel() {
+  document.getElementById('auth-panel').classList.remove('visible');
+  STATE.pendingAuthId = null;
+}
+
+async function respondAuth(answer) {
+  if (!STATE.pendingAuthId) return;
+  const id = STATE.pendingAuthId;
+  try {
+    await api('/api/hook/respond', { id, answer });
+    toast(answer === 'yes' ? '✓ 已允許' : '✗ 已拒絕');
+    hideAuthPanel();
+  } catch {
+    toast('網路錯誤');
+  }
+}
+
+// ── 輸出串流
+const outputLines = [];
+function appendOutput(text) {
+  const section = document.getElementById('output-section');
+  const box = document.getElementById('output-box');
+  section.style.display = 'block';
+  outputLines.push(text);
+  if (outputLines.length > 500) outputLines.shift();
+  box.textContent = outputLines.join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── 邏輯區 ──
+async function doLogin() {
+  const pin = document.getElementById('pin-input').value.trim();
+  const urlInput = document.getElementById('server-url-input').value.trim();
+  if (!pin) return toast('請輸入 PIN 碼');
+
+  STATE.serverUrl = urlInput || '';
+
+  try {
+    const r = await fetch(`${getBase()}/api/ping`);
+    if (!r.ok) throw new Error();
+
+    const test = await fetch(`${getBase()}/api/shortcuts`, {
+      headers: { 'x-pin': pin }
+    });
+    if (test.status === 401) return toast('PIN 碼錯誤');
+
+    STATE.pin = pin;
+    localStorage.setItem('serverUrl', STATE.serverUrl);
+    document.getElementById('pin-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    setStatus(true);
+    loadShortcuts();
+    startPing();
+    connectSSE();
+  } catch {
+    toast('無法連線到伺服器');
+  }
+}
+
+function doLogout() {
+  if (STATE.sseSource) STATE.sseSource.close();
+  STATE.pin = '';
+  document.getElementById('pin-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('pin-input').value = '';
+}
+
+// ── API 區 ──
+async function api(path, body) {
+  const r = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-pin': STATE.pin },
+    body: JSON.stringify(body),
+  });
+  return r.json();
+}
+
+async function sendCommand() {
+  const input = document.getElementById('cmd-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  btn.textContent = '送出中…';
+
+  try {
+    const result = await api('/api/send', { text, autoEnter: STATE.autoEnter });
+    if (result.ok) {
+      addHistory(text, true);
+      input.value = '';
+      toast('✓ 已送出');
+    } else {
+      toast('錯誤：' + result.error);
+      addHistory(text, false);
+    }
+  } catch {
+    toast('網路錯誤');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '送出';
+  }
+}
+
+async function sendConfirm(answer) {
+  try {
+    const result = await api('/api/confirm', { answer });
+    if (result.ok) {
+      toast(`已回覆 ${answer}`);
+      document.getElementById('confirm-banner').classList.remove('visible');
+    }
+  } catch {
+    toast('網路錯誤');
+  }
+}
+
+async function loadShortcuts() {
+  try {
+    const r = await fetch(`${BASE}/api/shortcuts`, { headers: { 'x-pin': STATE.pin } });
+    const data = await r.json();
+    renderShortcuts(data.shortcuts || []);
+  } catch {}
+}
+
+function renderShortcuts(shortcuts) {
+  const grid = document.getElementById('shortcuts-grid');
+  grid.innerHTML = shortcuts.map(s => `
+    <button class="shortcut-btn" onclick="fillInput(${JSON.stringify(s.text)})">${s.label}</button>
+  `).join('');
+}
+
+function fillInput(text) {
+  const input = document.getElementById('cmd-input');
+  input.value = text;
+  input.focus();
+}
+
+function addHistory(text, ok) {
+  STATE.history.unshift({ text, ok, time: Date.now() });
+  if (STATE.history.length > 20) STATE.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const section = document.getElementById('history-section');
+  const list = document.getElementById('history-list');
+  if (!STATE.history.length) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  list.innerHTML = STATE.history.slice(0, 8).map(h => `
+    <div class="history-item" onclick="fillInput(${JSON.stringify(h.text)})">
+      <span class="hi-text">${h.text}</span>
+      <span class="hi-badge ${h.ok ? 'ok' : 'err'}">${h.ok ? '✓' : '✗'}</span>
+    </div>
+  `).join('');
+}
+
+function toggleAutoEnter() {
+  STATE.autoEnter = !STATE.autoEnter;
+  const track = document.getElementById('toggle-track');
+  track.className = 'toggle-track ' + (STATE.autoEnter ? 'on' : '');
+}
+
+// ── 事件區 ──
+document.getElementById('cmd-input').addEventListener('keydown', e => {
+  // Cmd/Ctrl+Enter 快速送出
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    sendCommand();
+  }
+});
+
+document.getElementById('pin-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+// 定時 ping 確認連線狀態
+function startPing() {
+  setInterval(async () => {
+    try {
+      const r = await fetch(`${BASE}/api/ping`);
+      setStatus(r.ok);
+    } catch {
+      setStatus(false);
+    }
+  }, 8000);
+}
+
+// 顯示確認橫幅（手動觸發示範）
+// 實際使用中可讓 Claude Code 偵測到特定文字後呼叫 /api/show-confirm
+window.showConfirmBanner = () => {
+  document.getElementById('confirm-banner').classList.add('visible');
+};
+
+// 在 HTML 載入時還原上次的伺服器 URL
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('serverUrl');
+  if (saved) document.getElementById('server-url-input').value = saved;
+});
+</script>
+</body>
+</html>
