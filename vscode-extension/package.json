@@ -1,0 +1,28 @@
+{
+  "name": "claude-remote-bridge",
+  "displayName": "Claude Remote Bridge",
+  "description": "把 Claude Code 輸出轉發到 claude-remote 伺服器",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.74.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Claude Remote Bridge",
+      "properties": {
+        "claudeRemote.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:3799",
+          "description": "claude-remote 伺服器 URL"
+        },
+        "claudeRemote.pin": {
+          "type": "string",
+          "default": "1234",
+          "description": "伺服器 PIN 碼"
+        }
+      }
+    }
+  },
+  "dependencies": {}
+}
